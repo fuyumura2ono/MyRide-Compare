@@ -113,6 +113,7 @@ private fun MyRideCompareApp(darkTheme: Boolean) {
     val statusText by AutomationController.statusText.collectAsState()
     val profiles by AutomationController.profiles.collectAsState()
     val fares by AutomationController.fares.collectAsState()
+    val searchHistory by AutomationController.searchHistory.collectAsState()
     val themeMode by AutomationController.themeMode.collectAsState()
     val accentColor by AutomationController.accentColor.collectAsState()
 
@@ -201,6 +202,7 @@ private fun MyRideCompareApp(darkTheme: Boolean) {
                     runMode = runMode,
                     profiles = profiles,
                     fares = fares,
+                    searchHistory = searchHistory,
                     darkTheme = darkTheme,
                 )
             } else {
@@ -221,6 +223,7 @@ private fun CompareScreen(
     runMode: RunMode,
     profiles: List<AppProfile>,
     fares: List<FareResult>,
+    searchHistory: List<String>,
     darkTheme: Boolean,
 ) {
     val context = LocalContext.current
@@ -456,6 +459,63 @@ private fun CompareScreen(
                             destSuggestions = emptyList()
                         },
                     )
+
+                    if (searchHistory.isNotEmpty() && destSuggestions.isEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                "Recent",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = cs.onSurfaceVariant,
+                            )
+                            Text(
+                                "Clear",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = cs.primary,
+                                modifier = Modifier.clickable {
+                                    AutomationController.clearSearchHistory(context)
+                                },
+                            )
+                        }
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(searchHistory, key = { it }) { item ->
+                                Surface(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable {
+                                            destSuppressSearch = true
+                                            destination = item
+                                            destSuggestions = emptyList()
+                                        },
+                                    color = cs.surfaceVariant,
+                                    shape = RoundedCornerShape(10.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Default.History,
+                                            contentDescription = null,
+                                            tint = cs.onSurfaceVariant,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                        Text(
+                                            item,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = cs.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
 
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(profiles, key = { it.packageName }) { profile ->

@@ -9,6 +9,26 @@ object AppConfigStore {
     private const val KEY_PROFILES = "profiles_json"
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_ACCENT_COLOR = "accent_color"
+    private const val KEY_SEARCH_HISTORY = "search_history_json"
+    private const val MAX_HISTORY = 10
+
+    fun loadHistory(context: Context): List<String> {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_SEARCH_HISTORY, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotBlank() } }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveHistory(context: Context, items: List<String>) {
+        val arr = JSONArray()
+        items.take(MAX_HISTORY).forEach { arr.put(it) }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_SEARCH_HISTORY, arr.toString()).apply()
+    }
 
     fun loadThemeMode(context: Context): ThemeMode {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

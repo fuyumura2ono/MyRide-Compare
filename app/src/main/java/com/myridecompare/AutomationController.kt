@@ -31,6 +31,9 @@ object AutomationController {
     private val _accentColor = MutableStateFlow(AccentColor.EMERALD)
     val accentColor: StateFlow<AccentColor> = _accentColor.asStateFlow()
 
+    private val _searchHistory = MutableStateFlow<List<String>>(emptyList())
+    val searchHistory: StateFlow<List<String>> = _searchHistory.asStateFlow()
+
     var useCurrentGps: Boolean = true
         private set
     var pickupText: String = ""
@@ -52,6 +55,7 @@ object AutomationController {
         _profiles.value = AppConfigStore.load(context)
         _themeMode.value = AppConfigStore.loadThemeMode(context)
         _accentColor.value = AppConfigStore.loadAccentColor(context)
+        _searchHistory.value = AppConfigStore.loadHistory(context)
         _serviceConnected.value = isAccessibilityEnabled(context)
     }
 
@@ -63,6 +67,19 @@ object AutomationController {
     fun setAccentColor(context: Context, accent: AccentColor) {
         _accentColor.value = accent
         AppConfigStore.saveAccentColor(context, accent)
+    }
+
+    fun recordSearchHistory(context: Context, destination: String) {
+        val clean = destination.trim()
+        if (clean.isBlank()) return
+        val next = (listOf(clean) + _searchHistory.value.filterNot { it.equals(clean, ignoreCase = true) }).take(10)
+        _searchHistory.value = next
+        AppConfigStore.saveHistory(context, next)
+    }
+
+    fun clearSearchHistory(context: Context) {
+        _searchHistory.value = emptyList()
+        AppConfigStore.saveHistory(context, emptyList())
     }
 
     fun setServiceConnected(connected: Boolean) {
@@ -129,6 +146,7 @@ object AutomationController {
         useCurrentGps = useGps
         pickupText = pickup.trim()
         destinationText = destination.trim()
+        recordSearchHistory(context, destinationText)
 
         val selected = _profiles.value.filter { it.enabled }
         val results = mutableListOf<FareResult>()
