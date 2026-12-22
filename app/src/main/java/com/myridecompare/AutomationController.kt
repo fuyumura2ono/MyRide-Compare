@@ -25,13 +25,12 @@ object AutomationController {
     private val _serviceConnected = MutableStateFlow(false)
     val serviceConnected: StateFlow<Boolean> = _serviceConnected.asStateFlow()
 
-    private val _capturedNodes = MutableStateFlow<List<CapturedNode>>(emptyList())
-    val capturedNodes: StateFlow<List<CapturedNode>> = _capturedNodes.asStateFlow()
+    private val _themeMode = MutableStateFlow(ThemeMode.SYSTEM)
+    val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
-    private val _lastInspectedPackage = MutableStateFlow("")
-    val lastInspectedPackage: StateFlow<String> = _lastInspectedPackage.asStateFlow()
+    private val _accentColor = MutableStateFlow(AccentColor.EMERALD)
+    val accentColor: StateFlow<AccentColor> = _accentColor.asStateFlow()
 
-    // Active run parameters
     var useCurrentGps: Boolean = true
         private set
     var pickupText: String = ""
@@ -48,11 +47,22 @@ object AutomationController {
         private set
     var stepStartedAtMs: Long = 0L
     var appStartedAtMs: Long = 0L
-    var inspectTargetPackage: String = ""
 
     fun init(context: Context) {
         _profiles.value = AppConfigStore.load(context)
+        _themeMode.value = AppConfigStore.loadThemeMode(context)
+        _accentColor.value = AppConfigStore.loadAccentColor(context)
         _serviceConnected.value = isAccessibilityEnabled(context)
+    }
+
+    fun setThemeMode(context: Context, mode: ThemeMode) {
+        _themeMode.value = mode
+        AppConfigStore.saveThemeMode(context, mode)
+    }
+
+    fun setAccentColor(context: Context, accent: AccentColor) {
+        _accentColor.value = accent
+        AppConfigStore.saveAccentColor(context, accent)
     }
 
     fun setServiceConnected(connected: Boolean) {
@@ -67,8 +77,18 @@ object AutomationController {
         }
     }
 
-    fun resetProfiles(context: Context) {
-        _profiles.value = AppConfigStore.reset(context)
+    /** Resets all selectors to verified built-in defaults and refreshes installed-app status. */
+    fun autoCalibrate(context: Context): String {
+        val currentEnabled = _profiles.value.associate { it.packageName to it.enabled }
+        val reset = AppConfigStore.defaultProfiles.map { def ->
+            def.copy(enabled = currentEnabled[def.packageName] ?: true)
+        }
+        AppConfigStore.save(context, reset)
+        _profiles.value = reset
+        val installed = reset.count { isInstalled(context, it.packageName) }
+        val msg = "Auto-calibrated $installed/${reset.size} apps"
+        _statusText.value = msg
+        return msg
     }
 
     fun isInstalled(context: Context, packageName: String): Boolean {
@@ -224,27 +244,6 @@ object AutomationController {
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
         context.startActivity(launch)
         return null
-    }
-
-    fun startInspectorForApp(context: Context, packageName: String): String? {
-        if (!isAccessibilityEnabled(context)) {
-            return "Enable Accessibility Service first."
-        }
-        val launch = context.packageManager.getLaunchIntentForPackage(packageName)
-            ?: return "App is not installed."
-        inspectTargetPackage = packageName
-        activeProfile = _profiles.value.firstOrNull { it.packageName == packageName }
-        _runMode.value = RunMode.INSPECTING
-        _statusText.value = "Navigate to screen, then tap Capture"
-        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-        context.startActivity(launch)
-        return null
-    }
-
-    fun saveCapturedNodes(context: Context, packageName: String, nodes: List<CapturedNode>) {
-        _lastInspectedPackage.value = packageName
-        _capturedNodes.value = nodes
-        finishRun(context, "Captured ${nodes.size} UI nodes")
     }
 
     fun stop(context: Context) {

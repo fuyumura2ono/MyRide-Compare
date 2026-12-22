@@ -7,6 +7,30 @@ import org.json.JSONObject
 object AppConfigStore {
     private const val PREFS_NAME = "myride_config"
     private const val KEY_PROFILES = "profiles_json"
+    private const val KEY_THEME_MODE = "theme_mode"
+    private const val KEY_ACCENT_COLOR = "accent_color"
+
+    fun loadThemeMode(context: Context): ThemeMode {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_THEME_MODE, ThemeMode.SYSTEM.name)
+        return ThemeMode.entries.firstOrNull { it.name == raw } ?: ThemeMode.SYSTEM
+    }
+
+    fun saveThemeMode(context: Context, mode: ThemeMode) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_THEME_MODE, mode.name).apply()
+    }
+
+    fun loadAccentColor(context: Context): AccentColor {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_ACCENT_COLOR, AccentColor.EMERALD.name)
+        return AccentColor.entries.firstOrNull { it.name == raw } ?: AccentColor.EMERALD
+    }
+
+    fun saveAccentColor(context: Context, accent: AccentColor) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_ACCENT_COLOR, accent.name).apply()
+    }
 
     val defaultProfiles: List<AppProfile> = listOf(
         AppProfile(

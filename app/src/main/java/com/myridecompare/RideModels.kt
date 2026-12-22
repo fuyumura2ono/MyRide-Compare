@@ -1,6 +1,17 @@
 package com.myridecompare
 
-import android.graphics.Rect
+enum class ThemeMode(val label: String) {
+    SYSTEM("System"),
+    LIGHT("Light"),
+    DARK("Dark"),
+}
+
+enum class AccentColor(val label: String, val hex: Long) {
+    EMERALD("Emerald", 0xFF006B3F),
+    OCEAN("Ocean", 0xFF0B57D0),
+    VIOLET("Violet", 0xFF6750A4),
+    AMBER("Amber", 0xFFB25E00),
+}
 
 data class AppProfile(
     val packageName: String,
@@ -11,7 +22,6 @@ data class AppProfile(
     val destinationKeywords: List<String>,
     val standardCarKeywords: List<String>,
     val confirmKeywords: List<String>,
-    // Optional user-calibrated resource IDs or exact text overrides from the Inspector
     val rideEntrySelector: String = "",
     val pickupSelector: String = "",
     val destinationSelector: String = "",
@@ -43,7 +53,6 @@ enum class RunMode {
     IDLE,
     COMPARING,
     BOOKING_TO_CONFIRM,
-    INSPECTING,
 }
 
 enum class AppStep {
@@ -54,25 +63,4 @@ enum class AppStep {
     PICK_DEST_SUGGESTION,
     WAIT_FOR_PRICE,
     SELECT_OPTION_AND_STOP,
-}
-
-data class CapturedNode(
-    val id: Int,
-    val text: String,
-    val contentDescription: String,
-    val viewId: String,
-    val className: String,
-    val isClickable: Boolean,
-    val isEditable: Boolean,
-    val bounds: Rect,
-) {
-    val bestSelector: String
-        get() = viewId.ifBlank { text.ifBlank { contentDescription } }
-
-    val displaySummary: String
-        get() {
-            val label = text.ifBlank { contentDescription }.ifBlank { "(no text)" }
-            val shortId = viewId.substringAfterLast('/')
-            return if (shortId.isNotBlank()) "$label  [$shortId]" else label
-        }
 }

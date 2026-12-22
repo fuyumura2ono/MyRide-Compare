@@ -105,7 +105,6 @@ class RideAccessibilityService : AccessibilityService() {
             return
         }
         updateOverlay(mode)
-        if (mode == RunMode.INSPECTING) return
 
         val now = System.currentTimeMillis()
         if (now - lastTickAtMs >= 550L) {
@@ -748,33 +747,7 @@ class RideAccessibilityService : AccessibilityService() {
         return result
     }
 
-    private fun captureCurrentScreenNodes() {
-        val root = rootInActiveWindow ?: return
-        val pkg = root.packageName?.toString().orEmpty()
-        val rawNodes = flattenTree(root)
-        val captured = rawNodes.mapIndexedNotNull { idx, node ->
-            val text = node.text?.toString().orEmpty().trim()
-            val desc = node.contentDescription?.toString().orEmpty().trim()
-            val viewId = node.viewIdResourceName.orEmpty().trim()
-            if (text.isBlank() && desc.isBlank() && viewId.isBlank()) return@mapIndexedNotNull null
-            val rect = Rect()
-            node.getBoundsInScreen(rect)
-            CapturedNode(
-                id = idx,
-                text = text,
-                contentDescription = desc,
-                viewId = viewId,
-                className = node.className?.toString()?.substringAfterLast('.').orEmpty(),
-                isClickable = node.isClickable,
-                isEditable = node.isEditable,
-                bounds = rect,
-            )
-        }
-        removeOverlay()
-        AutomationController.saveCapturedNodes(this, pkg, captured)
-    }
-
-    private fun updateOverlay(mode: RunMode) {
+    private fun updateOverlay(@Suppress("UNUSED_PARAMETER") mode: RunMode) {
         val wm = windowManager ?: return
         if (overlayView == null) {
             val container = LinearLayout(this).apply {
@@ -793,14 +766,7 @@ class RideAccessibilityService : AccessibilityService() {
             }
             container.addView(label)
 
-            if (mode == RunMode.INSPECTING) {
-                val captureBtn = makeOverlayButton("Capture", "#1B873F") {
-                    captureCurrentScreenNodes()
-                }
-                container.addView(captureBtn)
-            }
-
-            val stopBtn = makeOverlayButton(if (mode == RunMode.INSPECTING) "Cancel" else "Stop", "#C62828") {
+            val stopBtn = makeOverlayButton("Stop", "#C62828") {
                 removeOverlay()
                 AutomationController.stop(this)
             }

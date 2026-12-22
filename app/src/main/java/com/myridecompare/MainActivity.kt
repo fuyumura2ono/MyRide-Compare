@@ -17,6 +17,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -40,13 +41,8 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.delay
 import java.util.Locale
 
-private val Emerald = Color(0xFF006B3F)
-private val EmeraldSoft = Color(0xFFE7F5EE)
-private val EmeraldBright = Color(0xFF1B873F)
-private val AppBg = Color(0xFFF5F7F6)
-private val SlateText = Color(0xFF161D19)
-private val MutedText = Color(0xFF5D6A62)
-private val Danger = Color(0xFFC62828)
+private val SuccessGreen = Color(0xFF1B873F)
+private val DangerRed = Color(0xFFC62828)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,22 +50,49 @@ class MainActivity : ComponentActivity() {
         AutomationController.init(this)
 
         setContent {
-            MaterialTheme(
-                colorScheme = lightColorScheme(
-                    primary = Emerald,
+            val themeMode by AutomationController.themeMode.collectAsState()
+            val accentColor by AutomationController.accentColor.collectAsState()
+            val darkTheme = when (themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            val accent = Color(accentColor.hex)
+            val colorScheme = if (darkTheme) {
+                darkColorScheme(
+                    primary = accent.copy(alpha = 0.9f).let {
+                        if (accentColor == AccentColor.EMERALD) Color(0xFF4ADE80)
+                        else if (accentColor == AccentColor.OCEAN) Color(0xFF60A5FA)
+                        else if (accentColor == AccentColor.VIOLET) Color(0xFFC4B5FD)
+                        else Color(0xFFFBBF24)
+                    },
+                    onPrimary = Color(0xFF0E1411),
+                    primaryContainer = Color(0xFF1E2A24),
+                    onPrimaryContainer = Color(0xFFE6F4EC),
+                    background = Color(0xFF0F1311),
+                    surface = Color(0xFF171C19),
+                    surfaceVariant = Color(0xFF212824),
+                    onBackground = Color(0xFFECEFED),
+                    onSurface = Color(0xFFECEFED),
+                    onSurfaceVariant = Color(0xFF9AA6A0),
+                )
+            } else {
+                lightColorScheme(
+                    primary = accent,
                     onPrimary = Color.White,
-                    primaryContainer = EmeraldSoft,
-                    onPrimaryContainer = Emerald,
-                    secondary = Color(0xFF476054),
-                    background = AppBg,
+                    primaryContainer = accent.copy(alpha = 0.12f),
+                    onPrimaryContainer = accent,
+                    background = Color(0xFFF5F7F6),
                     surface = Color.White,
                     surfaceVariant = Color(0xFFEDF1EE),
-                    onBackground = SlateText,
-                    onSurface = SlateText,
-                    onSurfaceVariant = MutedText,
+                    onBackground = Color(0xFF161D19),
+                    onSurface = Color(0xFF161D19),
+                    onSurfaceVariant = Color(0xFF5D6A62),
                 )
-            ) {
-                MyRideCompareApp()
+            }
+
+            MaterialTheme(colorScheme = colorScheme) {
+                MyRideCompareApp(darkTheme = darkTheme)
             }
         }
     }
@@ -82,7 +105,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MyRideCompareApp() {
+private fun MyRideCompareApp(darkTheme: Boolean) {
     val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
     val serviceEnabled by AutomationController.serviceConnected.collectAsState()
@@ -90,32 +113,28 @@ private fun MyRideCompareApp() {
     val statusText by AutomationController.statusText.collectAsState()
     val profiles by AutomationController.profiles.collectAsState()
     val fares by AutomationController.fares.collectAsState()
-    val capturedNodes by AutomationController.capturedNodes.collectAsState()
-    val lastInspectedPkg by AutomationController.lastInspectedPackage.collectAsState()
+    val themeMode by AutomationController.themeMode.collectAsState()
+    val accentColor by AutomationController.accentColor.collectAsState()
 
-    LaunchedEffect(capturedNodes) {
-        if (capturedNodes.isNotEmpty()) {
-            selectedTab = 1
-        }
-    }
+    val cs = MaterialTheme.colorScheme
 
     Scaffold(
-        containerColor = AppBg,
+        containerColor = cs.background,
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = AppBg),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = cs.background),
                 title = {
                     Column {
                         Text(
                             "MyRide Compare",
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleLarge,
-                            color = SlateText,
+                            color = cs.onBackground,
                         )
                         Text(
                             statusText,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MutedText,
+                            color = cs.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -129,7 +148,7 @@ private fun MyRideCompareApp() {
                             .clickable {
                                 context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                             },
-                        color = if (serviceEnabled) EmeraldSoft else Color(0xFFFFEBEE),
+                        color = if (serviceEnabled) cs.primaryContainer else DangerRed.copy(alpha = 0.14f),
                         shape = RoundedCornerShape(20.dp),
                     ) {
                         Row(
@@ -141,13 +160,13 @@ private fun MyRideCompareApp() {
                                 modifier = Modifier
                                     .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(if (serviceEnabled) EmeraldBright else Danger)
+                                    .background(if (serviceEnabled) SuccessGreen else DangerRed)
                             )
                             Text(
                                 if (serviceEnabled) "Active" else "Off",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (serviceEnabled) Emerald else Danger,
+                                color = if (serviceEnabled) cs.primary else DangerRed,
                             )
                         }
                     }
@@ -155,7 +174,7 @@ private fun MyRideCompareApp() {
             )
         },
         bottomBar = {
-            NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
+            NavigationBar(containerColor = cs.surface, tonalElevation = 0.dp) {
                 NavigationBarItem(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
@@ -165,8 +184,8 @@ private fun MyRideCompareApp() {
                 NavigationBarItem(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    icon = { Icon(Icons.Default.Tune, contentDescription = null) },
-                    label = { Text("Calibrate") },
+                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                    label = { Text("Settings") },
                 )
             }
         }
@@ -182,12 +201,14 @@ private fun MyRideCompareApp() {
                     runMode = runMode,
                     profiles = profiles,
                     fares = fares,
+                    darkTheme = darkTheme,
                 )
             } else {
-                CalibrateScreen(
+                SettingsScreen(
                     profiles = profiles,
-                    capturedNodes = capturedNodes,
-                    lastInspectedPkg = lastInspectedPkg,
+                    themeMode = themeMode,
+                    accentColor = accentColor,
+                    serviceEnabled = serviceEnabled,
                 )
             }
         }
@@ -200,8 +221,12 @@ private fun CompareScreen(
     runMode: RunMode,
     profiles: List<AppProfile>,
     fares: List<FareResult>,
+    darkTheme: Boolean,
 ) {
     val context = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    val cardBorder = if (darkTheme) Color(0xFF2B3430) else Color(0xFFE3E8E5)
+
     var useCurrentGps by remember { mutableStateOf(true) }
     var pickup by remember { mutableStateOf("") }
     var destination by remember { mutableStateOf("") }
@@ -289,8 +314,8 @@ private fun CompareScreen(
         if (!serviceEnabled) {
             item {
                 Surface(
-                    color = Color(0xFFFFF4E5),
-                    border = BorderStroke(1.dp, Color(0xFFFFCC80)),
+                    color = if (darkTheme) Color(0xFF2D2315) else Color(0xFFFFF4E5),
+                    border = BorderStroke(1.dp, if (darkTheme) Color(0xFF705226) else Color(0xFFFFCC80)),
                     shape = RoundedCornerShape(16.dp),
                 ) {
                     Row(
@@ -301,11 +326,11 @@ private fun CompareScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Enable Accessibility Service", fontWeight = FontWeight.SemiBold, color = SlateText)
+                            Text("Enable Accessibility Service", fontWeight = FontWeight.SemiBold, color = cs.onSurface)
                             Text(
                                 "Turn on \"MyRide Compare Automator\" in Settings.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MutedText,
+                                color = cs.onSurfaceVariant,
                             )
                         }
                         Spacer(Modifier.width(10.dp))
@@ -320,13 +345,12 @@ private fun CompareScreen(
             }
         }
 
-        // Route input card
         item {
             Surface(
-                color = Color.White,
+                color = cs.surface,
                 shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, Color(0xFFE3E8E5)),
-                shadowElevation = 1.dp,
+                border = BorderStroke(1.dp, cardBorder),
+                shadowElevation = if (darkTheme) 0.dp else 1.dp,
             ) {
                 Column(
                     modifier = Modifier
@@ -343,8 +367,8 @@ private fun CompareScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Icon(Icons.Default.MyLocation, contentDescription = null, tint = Emerald, modifier = Modifier.size(18.dp))
-                            Text("Current GPS Pickup", fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
+                            Icon(Icons.Default.MyLocation, contentDescription = null, tint = cs.primary, modifier = Modifier.size(18.dp))
+                            Text("Current GPS Pickup", fontWeight = FontWeight.Medium, color = cs.onSurface)
                         }
                         Switch(
                             checked = useCurrentGps,
@@ -364,14 +388,14 @@ private fun CompareScreen(
 
                     if (useCurrentGps) {
                         Surface(
-                            color = EmeraldSoft.copy(alpha = 0.65f),
+                            color = cs.primaryContainer,
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
                                 text = if (gpsPreview.isNotBlank()) gpsPreview else "Each app uses your current GPS location",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Emerald,
+                                color = cs.onPrimaryContainer,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -383,7 +407,7 @@ private fun CompareScreen(
                             onValueChange = { pickup = it },
                             label = { Text("Pickup") },
                             placeholder = { Text("Search place (e.g. KL Sentral)") },
-                            leadingIcon = { Icon(Icons.Default.MyLocation, null, tint = Emerald) },
+                            leadingIcon = { Icon(Icons.Default.MyLocation, null, tint = cs.primary) },
                             trailingIcon = {
                                 if (pickup.isNotBlank()) {
                                     IconButton(onClick = { pickup = ""; pickupSuggestions = emptyList() }) {
@@ -397,6 +421,7 @@ private fun CompareScreen(
                         )
                         SuggestionList(
                             suggestions = pickupSuggestions,
+                            border = cardBorder,
                             onSelect = { s ->
                                 pickupSuppressSearch = true
                                 pickup = s.searchQuery
@@ -410,7 +435,7 @@ private fun CompareScreen(
                         onValueChange = { destination = it },
                         label = { Text("Destination") },
                         placeholder = { Text("Search place (e.g. Mid Valley Megamall)") },
-                        leadingIcon = { Icon(Icons.Default.LocationOn, null, tint = Danger) },
+                        leadingIcon = { Icon(Icons.Default.LocationOn, null, tint = DangerRed) },
                         trailingIcon = {
                             if (destination.isNotBlank()) {
                                 IconButton(onClick = { destination = ""; destSuggestions = emptyList() }) {
@@ -424,6 +449,7 @@ private fun CompareScreen(
                     )
                     SuggestionList(
                         suggestions = destSuggestions,
+                        border = cardBorder,
                         onSelect = { s ->
                             destSuppressSearch = true
                             destination = s.searchQuery
@@ -431,7 +457,6 @@ private fun CompareScreen(
                         },
                     )
 
-                    // Compact app status pills
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(profiles, key = { it.packageName }) { profile ->
                             val installed = remember(profile.packageName) {
@@ -439,7 +464,7 @@ private fun CompareScreen(
                             }
                             val active = profile.enabled && installed
                             Surface(
-                                color = if (active) Color(0xFFF0F4F1) else Color(0xFFF7F7F7),
+                                color = if (active) cs.surfaceVariant else cs.surfaceVariant.copy(alpha = 0.45f),
                                 shape = RoundedCornerShape(10.dp),
                             ) {
                                 Row(
@@ -451,12 +476,12 @@ private fun CompareScreen(
                                         modifier = Modifier
                                             .size(6.dp)
                                             .clip(CircleShape)
-                                            .background(if (active) EmeraldBright else Color(0xFFB0B8B3))
+                                            .background(if (active) SuccessGreen else cs.onSurfaceVariant.copy(alpha = 0.45f))
                                     )
                                     Text(
                                         profile.displayName,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (active) SlateText else MutedText,
+                                        color = if (active) cs.onSurface else cs.onSurfaceVariant,
                                     )
                                 }
                             }
@@ -472,9 +497,7 @@ private fun CompareScreen(
                                     pickup = pickup,
                                     destination = destination,
                                 )
-                                if (err != null) {
-                                    Toast.makeText(context, err, Toast.LENGTH_LONG).show()
-                                }
+                                if (err != null) Toast.makeText(context, err, Toast.LENGTH_LONG).show()
                             },
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
@@ -488,7 +511,7 @@ private fun CompareScreen(
                     } else {
                         Button(
                             onClick = { AutomationController.stop(context) },
-                            colors = ButtonDefaults.buttonColors(containerColor = Danger),
+                            colors = ButtonDefaults.buttonColors(containerColor = DangerRed, contentColor = Color.White),
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -516,12 +539,12 @@ private fun CompareScreen(
                         "Fare Comparison",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = SlateText,
+                        color = cs.onBackground,
                     )
                     Text(
                         "Tap ride to confirm",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MutedText,
+                        color = cs.onSurfaceVariant,
                     )
                 }
             }
@@ -535,6 +558,7 @@ private fun CompareScreen(
                     fare = fare,
                     isCheapest = isCheapest,
                     priceDelta = delta,
+                    cardBorder = cardBorder,
                     onClick = {
                         if (fare.status == FareStatus.OK) {
                             val err = AutomationController.startBookingFlow(context, fare)
@@ -556,18 +580,16 @@ private fun FareCard(
     fare: FareResult,
     isCheapest: Boolean,
     priceDelta: Double?,
+    cardBorder: Color,
     onClick: () -> Unit,
 ) {
+    val cs = MaterialTheme.colorScheme
     val bgColor = when {
-        isCheapest -> EmeraldSoft
-        fare.status == FareStatus.NOT_INSTALLED -> Color(0xFFF1F2F1)
-        else -> Color.White
+        isCheapest -> cs.primaryContainer
+        fare.status == FareStatus.NOT_INSTALLED -> cs.surfaceVariant.copy(alpha = 0.5f)
+        else -> cs.surface
     }
-    val border = if (isCheapest) {
-        BorderStroke(1.5.dp, EmeraldBright)
-    } else {
-        BorderStroke(1.dp, Color(0xFFE3E8E5))
-    }
+    val border = if (isCheapest) BorderStroke(1.5.dp, cs.primary) else BorderStroke(1.dp, cardBorder)
 
     Surface(
         modifier = Modifier
@@ -589,7 +611,7 @@ private fun FareCard(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(if (isCheapest) EmeraldBright else Color(0xFFEDF1EE)),
+                    .background(if (isCheapest) cs.primary else cs.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
                 when {
@@ -597,7 +619,7 @@ private fun FareCard(
                         CircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
-                            color = Emerald,
+                            color = cs.primary,
                         )
                     }
                     rank != null -> {
@@ -605,7 +627,7 @@ private fun FareCard(
                             "#$rank",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (isCheapest) Color.White else SlateText,
+                            color = if (isCheapest) cs.onPrimary else cs.onSurface,
                         )
                     }
                     else -> {
@@ -613,7 +635,7 @@ private fun FareCard(
                             Icons.Default.DirectionsCar,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
-                            tint = MutedText,
+                            tint = cs.onSurfaceVariant,
                         )
                     }
                 }
@@ -621,12 +643,12 @@ private fun FareCard(
 
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(fare.appName, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge, color = SlateText)
+                    Text(fare.appName, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge, color = cs.onSurface)
                     if (isCheapest) {
-                        Surface(color = EmeraldBright, shape = RoundedCornerShape(8.dp)) {
+                        Surface(color = cs.primary, shape = RoundedCornerShape(8.dp)) {
                             Text(
                                 "Cheapest",
-                                color = Color.White,
+                                color = cs.onPrimary,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -637,7 +659,7 @@ private fun FareCard(
                 Text(
                     fare.message.ifBlank { fare.status.name },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MutedText,
+                    color = cs.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -649,13 +671,13 @@ private fun FareCard(
                         String.format(Locale.US, "RM %.2f", fare.priceMyr),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (isCheapest) Emerald else SlateText,
+                        color = if (isCheapest) cs.primary else cs.onSurface,
                     )
                     if (priceDelta != null && priceDelta > 0.01) {
                         Text(
                             String.format(Locale.US, "+RM %.2f", priceDelta),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MutedText,
+                            color = cs.onSurfaceVariant,
                         )
                     }
                 } else {
@@ -668,7 +690,7 @@ private fun FareCard(
                             else -> "Pending"
                         },
                         style = MaterialTheme.typography.labelMedium,
-                        color = MutedText,
+                        color = cs.onSurfaceVariant,
                     )
                 }
             }
@@ -677,7 +699,7 @@ private fun FareCard(
                 Icon(
                     Icons.Default.ChevronRight,
                     contentDescription = null,
-                    tint = if (isCheapest) Emerald else MutedText,
+                    tint = if (isCheapest) cs.primary else cs.onSurfaceVariant,
                 )
             }
         }
@@ -685,243 +707,234 @@ private fun FareCard(
 }
 
 @Composable
-private fun CalibrateScreen(
+private fun SettingsScreen(
     profiles: List<AppProfile>,
-    capturedNodes: List<CapturedNode>,
-    lastInspectedPkg: String,
+    themeMode: ThemeMode,
+    accentColor: AccentColor,
+    serviceEnabled: Boolean,
 ) {
     val context = LocalContext.current
-    var editingNode by remember { mutableStateOf<CapturedNode?>(null) }
-    var editingProfile by remember { mutableStateOf<AppProfile?>(null) }
+    val cs = MaterialTheme.colorScheme
+    val cardBorder = cs.onSurfaceVariant.copy(alpha = 0.2f)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // Appearance card
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Selector Calibration", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        "Override selectors if an app updates its layout.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MutedText,
-                    )
-                }
-                TextButton(onClick = {
-                    AutomationController.resetProfiles(context)
-                    Toast.makeText(context, "Selectors reset to defaults", Toast.LENGTH_SHORT).show()
-                }) {
-                    Text("Reset")
-                }
-            }
-        }
-
-        items(profiles, key = { it.packageName }) { profile ->
-            val installed = remember(profile.packageName) {
-                AutomationController.isInstalled(context, profile.packageName)
-            }
             Surface(
-                color = Color.White,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, Color(0xFFE3E8E5)),
+                color = cs.surface,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, cardBorder),
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    Text("Appearance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+
+                    Text("Theme", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "${profile.displayName}${if (!installed) " (Not installed)" else ""}",
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                profile.packageName,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MutedText,
-                            )
-                        }
-                        Switch(
-                            checked = profile.enabled,
-                            onCheckedChange = { enabled ->
-                                AutomationController.updateProfile(context, profile.copy(enabled = enabled))
+                        ThemeMode.entries.forEach { mode ->
+                            val selected = mode == themeMode
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { AutomationController.setThemeMode(context, mode) },
+                                color = if (selected) cs.primary else cs.surfaceVariant,
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 10.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        mode.label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (selected) cs.onPrimary else cs.onSurface,
+                                    )
+                                }
                             }
-                        )
+                        }
                     }
 
-                    val overrides = listOfNotNull(
-                        profile.rideEntrySelector.takeIf { it.isNotBlank() }?.let { "Entry: $it" },
-                        profile.pickupSelector.takeIf { it.isNotBlank() }?.let { "Pickup: $it" },
-                        profile.destinationSelector.takeIf { it.isNotBlank() }?.let { "Dest: $it" },
-                        profile.priceSelector.takeIf { it.isNotBlank() }?.let { "Price: $it" },
-                        profile.confirmSelector.takeIf { it.isNotBlank() }?.let { "Confirm: $it" },
-                    )
-                    Text(
-                        if (overrides.isEmpty()) "Using built-in selectors"
-                        else overrides.joinToString(" | "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MutedText,
-                    )
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            enabled = installed,
-                            shape = RoundedCornerShape(12.dp),
-                            onClick = {
-                                val err = AutomationController.startInspectorForApp(context, profile.packageName)
-                                if (err != null) Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+                    Text("Accent Color", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        AccentColor.entries.forEach { accent ->
+                            val selected = accent == accentColor
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { AutomationController.setAccentColor(context, accent) }
+                                    .padding(vertical = 6.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(accent.hex)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (selected) {
+                                        Icon(
+                                            Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    accent.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (selected) cs.onSurface else cs.onSurfaceVariant,
+                                )
                             }
-                        ) {
-                            Icon(Icons.Default.BugReport, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Inspect Screen")
-                        }
-                        TextButton(onClick = { editingProfile = profile }) {
-                            Text("Edit")
                         }
                     }
                 }
             }
         }
 
-        if (capturedNodes.isNotEmpty()) {
-            val targetApp = profiles.firstOrNull { it.packageName == lastInspectedPkg }
-            item {
-                Text(
-                    "Captured Nodes (${targetApp?.displayName ?: lastInspectedPkg}) — tap to bind",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            items(capturedNodes, key = { it.id }) { node ->
-                Surface(
+        // Apps card
+        item {
+            Surface(
+                color = cs.surface,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, cardBorder),
+            ) {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { editingNode = node },
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Color(0xFFE3E8E5)),
-                    shape = RoundedCornerShape(12.dp),
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Text(node.displaySummary, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            "${node.className}${if (node.isClickable) " • clickable" else ""}${if (node.isEditable) " • editable" else ""}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MutedText,
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    editingNode?.let { node ->
-        val profile = profiles.firstOrNull { it.packageName == lastInspectedPkg }
-        if (profile != null) {
-            AlertDialog(
-                onDismissRequest = { editingNode = null },
-                title = { Text("Bind selector to ${profile.displayName}") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            "Selector: ${node.bestSelector}",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        listOf("Ride Entry", "Pickup", "Destination", "Price", "Confirm").forEach { role ->
-                            OutlinedButton(
-                                modifier = Modifier.fillMaxWidth(),
-                                onClick = {
-                                    val updated = when (role) {
-                                        "Ride Entry" -> profile.copy(rideEntrySelector = node.bestSelector)
-                                        "Pickup" -> profile.copy(pickupSelector = node.bestSelector)
-                                        "Destination" -> profile.copy(destinationSelector = node.bestSelector)
-                                        "Price" -> profile.copy(priceSelector = node.bestSelector)
-                                        else -> profile.copy(confirmSelector = node.bestSelector)
-                                    }
-                                    AutomationController.updateProfile(context, updated)
-                                    Toast.makeText(context, "Saved $role selector", Toast.LENGTH_SHORT).show()
-                                    editingNode = null
-                                }
-                            ) {
-                                Text("Set as $role")
+                    Text("Ride Apps", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    profiles.forEachIndexed { idx, profile ->
+                        val installed = remember(profile.packageName) {
+                            AutomationController.isInstalled(context, profile.packageName)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    profile.displayName,
+                                    fontWeight = FontWeight.Medium,
+                                    color = cs.onSurface,
+                                )
+                                Text(
+                                    if (installed) "Installed" else "Not installed",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (installed) SuccessGreen else cs.onSurfaceVariant,
+                                )
                             }
+                            Switch(
+                                checked = profile.enabled,
+                                onCheckedChange = { enabled ->
+                                    AutomationController.updateProfile(context, profile.copy(enabled = enabled))
+                                }
+                            )
+                        }
+                        if (idx < profiles.lastIndex) {
+                            HorizontalDivider(color = cardBorder)
                         }
                     }
-                },
-                confirmButton = {
-                    TextButton(onClick = { editingNode = null }) { Text("Close") }
                 }
+            }
+        }
+
+        // Auto-Calibrate card
+        item {
+            Surface(
+                color = cs.surface,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, cardBorder),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text("Automation", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Uses built-in auto-detection for Grab, Bolt, Maxim, and inDrive. Stops safely at each app's confirm screen.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                    )
+                    Button(
+                        onClick = {
+                            val msg = AutomationController.autoCalibrate(context)
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Default.AutoFixHigh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Auto-Calibrate Apps")
+                    }
+                    OutlinedButton(
+                        onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(
+                            if (serviceEnabled) Icons.Default.CheckCircle else Icons.Default.AccessibilityNew,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (serviceEnabled) "Accessibility Service Active" else "Open Accessibility Settings")
+                    }
+                }
+            }
+        }
+
+        item {
+            Text(
+                "MyRide Compare v1.0.0",
+                style = MaterialTheme.typography.labelSmall,
+                color = cs.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
         }
-    }
-
-    editingProfile?.let { profile ->
-        var rideEntry by remember(profile) { mutableStateOf(profile.rideEntrySelector) }
-        var pickupSel by remember(profile) { mutableStateOf(profile.pickupSelector) }
-        var destSel by remember(profile) { mutableStateOf(profile.destinationSelector) }
-        var priceSel by remember(profile) { mutableStateOf(profile.priceSelector) }
-        var confirmSel by remember(profile) { mutableStateOf(profile.confirmSelector) }
-
-        AlertDialog(
-            onDismissRequest = { editingProfile = null },
-            title = { Text("Edit ${profile.displayName} Selectors") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(value = rideEntry, onValueChange = { rideEntry = it }, label = { Text("Ride Entry ID/Text") }, singleLine = true)
-                    OutlinedTextField(value = pickupSel, onValueChange = { pickupSel = it }, label = { Text("Pickup ID/Text") }, singleLine = true)
-                    OutlinedTextField(value = destSel, onValueChange = { destSel = it }, label = { Text("Destination ID/Text") }, singleLine = true)
-                    OutlinedTextField(value = priceSel, onValueChange = { priceSel = it }, label = { Text("Price ID") }, singleLine = true)
-                    OutlinedTextField(value = confirmSel, onValueChange = { confirmSel = it }, label = { Text("Confirm ID/Text") }, singleLine = true)
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    AutomationController.updateProfile(
-                        context,
-                        profile.copy(
-                            rideEntrySelector = rideEntry.trim(),
-                            pickupSelector = pickupSel.trim(),
-                            destinationSelector = destSel.trim(),
-                            priceSelector = priceSel.trim(),
-                            confirmSelector = confirmSel.trim(),
-                        )
-                    )
-                    editingProfile = null
-                }) {
-                    Text("Save")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { editingProfile = null }) { Text("Cancel") }
-            }
-        )
     }
 }
 
 @Composable
 private fun SuggestionList(
     suggestions: List<PlaceSuggestion>,
+    border: Color,
     onSelect: (PlaceSuggestion) -> Unit,
 ) {
     if (suggestions.isEmpty()) return
+    val cs = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = Color(0xFFF9FBFA),
-        border = BorderStroke(1.dp, Color(0xFFE3E8E5)),
+        color = cs.surfaceVariant.copy(alpha = 0.55f),
+        border = BorderStroke(1.dp, border),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column {
@@ -939,7 +952,7 @@ private fun SuggestionList(
                             s.name,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium,
-                            color = SlateText,
+                            color = cs.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -947,7 +960,7 @@ private fun SuggestionList(
                             Text(
                                 s.subtitle,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MutedText,
+                                color = cs.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -959,12 +972,12 @@ private fun SuggestionList(
                             String.format(Locale.US, "%.1f km", km),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = Emerald,
+                            color = cs.primary,
                         )
                     }
                 }
                 if (idx < suggestions.lastIndex) {
-                    HorizontalDivider(color = Color(0xFFE8ECE9))
+                    HorizontalDivider(color = border)
                 }
             }
         }
