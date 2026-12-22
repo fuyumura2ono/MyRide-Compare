@@ -638,6 +638,7 @@ class RideAccessibilityService : AccessibilityService() {
 
         data class Candidate(
             val node: AccessibilityNodeInfo,
+            val tier: Int,
             val score: Int,
             val distanceKm: Double,
             val topY: Int,
@@ -662,48 +663,47 @@ class RideAccessibilityService : AccessibilityService() {
             val clickable = hasClickableAncestor(node, maxDepth = 5)
             val compactText = compactAlphaNum(text)
 
-            // Match score: handles exact, missing spaces ("midvalle"), partial words, and typos
             val matchedTokens = tokens.count { normText.contains(it) }
+            val compactExact = compactText == qCompact
             val compactContained = qCompact.length >= 4 && compactText.contains(qCompact)
+            val allTokensMatched = tokens.isNotEmpty() && matchedTokens == tokens.size
+            val majorityTokensMatched = tokens.size >= 2 && matchedTokens >= 2 && matchedTokens * 2 >= tokens.size
             val prefixMatch = prefixes.any { normText.contains(it) }
 
             val textScore = when {
-                compactText == qCompact -> 150
+                compactExact -> 150
                 normText.startsWith(qNorm) || compactText.startsWith(qCompact) -> 120
-                compactContained -> 95
-                tokens.isNotEmpty() && matchedTokens == tokens.size -> 90
+                compactContained -> 105
+                allTokensMatched -> 95
                 matchedTokens > 0 -> 40 + (matchedTokens * 40 / tokens.size)
                 prefixMatch -> 25
                 else -> 0
             }
 
-            // Look up distance on this node or same row (±44dp)
+            // Tier guarantees exact/full-query matches ALWAYS beat nearby partial matches
+            val tier = when {
+                compactExact || compactContained || allTokensMatched -> 3
+                majorityTokensMatched -> 2
+                matchedTokens > 0 || prefixMatch -> 1
+                else -> 0
+            }
+
             val rowTolerancePx = dp(44)
             val distKm = parseDistanceKm(text)
                 ?: distanceNodes.firstOrNull { (dy, _) -> kotlin.math.abs(dy - rect.centerY()) < rowTolerancePx }?.second
                 ?: Double.MAX_VALUE
 
-            // Only heavily penalize distant results when the query is NOT an exact/full-token match
-            // (so "Noble Resort Hotel Melaka" at 130km still wins, while generic "Mid Valley" picks KL over JB)
-            val isFullQueryMatch = compactContained || (tokens.isNotEmpty() && matchedTokens == tokens.size)
-            val distAdjust = when {
-                distKm == Double.MAX_VALUE -> 0
-                distKm <= 30.0 -> 40
-                distKm <= 80.0 -> 10
-                isFullQueryMatch -> 0
-                distKm <= 120.0 -> -25
-                else -> -120
-            }
-
-            val totalScore = (if (clickable) 20 else 0) + textScore + distAdjust
-            if (textScore >= 25 || (allowTopFallback && clickable)) {
-                candidates.add(Candidate(node, totalScore, distKm, rect.top))
+            val totalScore = (if (clickable) 10 else 0) + textScore
+            if (tier >= 1 || (allowTopFallback && clickable)) {
+                candidates.add(Candidate(node, tier, totalScore, distKm, rect.top))
             }
         }
 
         if (candidates.isEmpty()) return null
-        // Highest score first; ties broken by nearest distance, then topmost row
+        // Strict tier ordering: full match > majority > partial > fallback; distance breaks ties WITHIN same tier
+        val bestTier = candidates.maxOf { it.tier }
         return candidates
+            .filter { it.tier == bestTier }
             .sortedWith(compareByDescending<Candidate> { it.score }.thenBy { it.distanceKm }.thenBy { it.topY })
             .first()
             .node
