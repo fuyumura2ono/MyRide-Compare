@@ -911,7 +911,7 @@ private fun SettingsScreen(
 
         item {
             Text(
-                "MyRide Compare v1.0.0",
+                "MyRide Compare v1.2.0",
                 style = MaterialTheme.typography.labelSmall,
                 color = cs.onSurfaceVariant,
                 modifier = Modifier

@@ -413,10 +413,11 @@ class RideAccessibilityService : AccessibilityService() {
 
             val rect = Rect()
             node.getBoundsInScreen(rect)
+            val maxLabelDistPx = dp(60)
             val nearbyLabel = labelNodes.firstOrNull { ln ->
                 val lr = Rect()
                 ln.getBoundsInScreen(lr)
-                abs(lr.centerY() - rect.centerY()) < 160
+                abs(lr.centerY() - rect.centerY()) < maxLabelDistPx
             }
 
             val labelText = nearbyLabel?.let {
@@ -600,7 +601,7 @@ class RideAccessibilityService : AccessibilityService() {
         val tokens = qNorm.split(" ").filter { it.length >= 2 }
         val prefixes = tokens.filter { it.length >= 3 }.map { it.take(3) }
 
-        // Put suggestion cutoff below the bottom-most visible editable search bar (min 360px)
+        // Put suggestion cutoff below the bottom-most visible editable search bar (DPI-independent)
         val editBottom = nodes
             .filter { it.isEditable || it.className?.toString()?.contains("EditText") == true }
             .mapNotNull {
@@ -608,8 +609,8 @@ class RideAccessibilityService : AccessibilityService() {
                 it.getBoundsInScreen(r)
                 if (r.height() > 0 && r.bottom < screenHeight * 0.55) r.bottom else null
             }
-            .maxOrNull() ?: 360
-        val minY = maxOf(340, editBottom + 8)
+            .maxOrNull() ?: dp(128)
+        val minY = maxOf(dp(120), editBottom + dp(3))
         val maxY = (screenHeight * 0.78).toInt()
 
         val uiNoise = listOf(
@@ -669,9 +670,10 @@ class RideAccessibilityService : AccessibilityService() {
                 else -> 0
             }
 
-            // Look up distance on this node or same row (±120px)
+            // Look up distance on this node or same row (±44dp)
+            val rowTolerancePx = dp(44)
             val distKm = parseDistanceKm(text)
-                ?: distanceNodes.firstOrNull { (dy, _) -> kotlin.math.abs(dy - rect.centerY()) < 120 }?.second
+                ?: distanceNodes.firstOrNull { (dy, _) -> kotlin.math.abs(dy - rect.centerY()) < rowTolerancePx }?.second
                 ?: Double.MAX_VALUE
 
             val distAdjust = when {
