@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MyRide Compare</string>
+    <string name="accessibility_service_label">MyRide Compare Automator</string>
+    <string name="accessibility_service_description">Reads fares and enters pickup/destination across Grab, Maxim, Bolt, and inDrive so you can compare standard ride prices. Always stops at the confirm screen for manual booking.</string>
+</resources>
