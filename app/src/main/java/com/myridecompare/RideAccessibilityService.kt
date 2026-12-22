@@ -260,6 +260,13 @@ class RideAccessibilityService : AccessibilityService() {
             }
 
             AppStep.WAIT_FOR_PRICE -> {
+                // Wait if Maxim/app is actively recalculating fare (ProgressBar #vLoader visible)
+                val isRecalculating = nodes.any { n ->
+                    val id = n.viewIdResourceName.orEmpty().lowercase()
+                    id.endsWith("/vloader") || id.endsWith(":id/vloader")
+                }
+                if (isRecalculating) return
+
                 // If real standard-car fares are already visible on screen, read them immediately
                 // (prevents clicking map pin arrows or confirm buttons that bounce back!)
                 if (stepElapsed >= 900L) {
@@ -406,7 +413,7 @@ class RideAccessibilityService : AccessibilityService() {
 
             val match = rmRegex.find(combined) ?: continue
             val price = match.groupValues[1].replace(",", "").toDoubleOrNull() ?: continue
-            if (price < 3.0 || price > 300.0) continue
+            if (price < 3.0 || price > 800.0) continue
 
             // Ignore obvious promo/voucher/wallet/teaser lines
             if (ignoredPriceTerms.any { term -> combined.contains(term, ignoreCase = true) }) continue
@@ -676,12 +683,16 @@ class RideAccessibilityService : AccessibilityService() {
                 ?: distanceNodes.firstOrNull { (dy, _) -> kotlin.math.abs(dy - rect.centerY()) < rowTolerancePx }?.second
                 ?: Double.MAX_VALUE
 
+            // Only heavily penalize distant results when the query is NOT an exact/full-token match
+            // (so "Noble Resort Hotel Melaka" at 130km still wins, while generic "Mid Valley" picks KL over JB)
+            val isFullQueryMatch = compactContained || (tokens.isNotEmpty() && matchedTokens == tokens.size)
             val distAdjust = when {
                 distKm == Double.MAX_VALUE -> 0
                 distKm <= 30.0 -> 40
                 distKm <= 80.0 -> 10
+                isFullQueryMatch -> 0
                 distKm <= 120.0 -> -25
-                else -> -120 // Strongly penalize far-away cities (e.g. Johor Bahru from KL)
+                else -> -120
             }
 
             val totalScore = (if (clickable) 20 else 0) + textScore + distAdjust
