@@ -267,9 +267,10 @@ class RideAccessibilityService : AccessibilityService() {
                 }
                 if (isRecalculating) return
 
-                // If real standard-car fares are already visible on screen, read them immediately
-                // (prevents clicking map pin arrows or confirm buttons that bounce back!)
-                if (stepElapsed >= 900L) {
+                // Maxim keeps the previous trip's #tvPriceTitle visible while starting a new route calculation.
+                // Wait 2.5s after picking destination (and ensure #vLoader is gone) before reading Maxim's fare.
+                val minWaitMs = if (profile.packageName == "com.taxsee.taxsee") 2500L else 900L
+                if (stepElapsed >= minWaitMs) {
                     val strongFare = extractBestFare(profile, nodes, requireStrongMatch = true)
                     if (strongFare != null) {
                         handleFoundFare(profile, strongFare, nodes)
