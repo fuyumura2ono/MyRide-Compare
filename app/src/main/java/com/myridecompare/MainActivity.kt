@@ -9,6 +9,7 @@ import android.location.Geocoder
 import android.location.LocationManager
 import android.os.Bundle
 import android.provider.Settings
+import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -100,6 +101,20 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         AutomationController.setServiceConnected(AutomationController.isAccessibilityEnabled(this))
+        // Close soft keyboard when returning from e-hailing apps after comparison finishes
+        window.decorView.post { hideSoftKeyboard() }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        window.decorView.post { hideSoftKeyboard() }
+    }
+
+    private fun hideSoftKeyboard() {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        val token = currentFocus?.windowToken ?: window.decorView.windowToken
+        imm.hideSoftInputFromWindow(token, 0)
+        currentFocus?.clearFocus()
     }
 }
 
@@ -549,8 +564,14 @@ private fun CompareScreen(
                     }
 
                     if (runMode == RunMode.IDLE) {
+                        val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
                         Button(
                             onClick = {
+                                focusManager.clearFocus()
+                                val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                                (context as? ComponentActivity)?.let { act ->
+                                    imm.hideSoftInputFromWindow(act.window.decorView.windowToken, 0)
+                                }
                                 val err = AutomationController.startComparison(
                                     context = context,
                                     useGps = useCurrentGps,
@@ -971,7 +992,7 @@ private fun SettingsScreen(
 
         item {
             Text(
-                "MyRide Compare v1.2.0",
+                "MyRide Compare v1.2.1",
                 style = MaterialTheme.typography.labelSmall,
                 color = cs.onSurfaceVariant,
                 modifier = Modifier
